@@ -1,0 +1,1142 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1B1410">
+<title>Keepsake Lock — Remote Box Controller</title>
+<style>
+  :root {
+    --bg: #15100D;
+    --surface: #211914;
+    --surface-2: #2B211B;
+    --border: #3D2F26;
+    --text: #F6EFE6;
+    --muted: #B8A99A;
+    --brass: #D4A85F;
+    --brass-dark: #A67B37;
+    --brass-glow: rgba(212, 168, 95, 0.22);
+    --ok: #4ADE80;
+    --ok-bg: rgba(74, 222, 128, 0.12);
+    --warn: #FBBF24;
+    --warn-bg: rgba(251, 191, 36, 0.14);
+    --danger: #F87171;
+    --danger-bg: rgba(248, 113, 113, 0.14);
+    --info: #60A5FA;
+    --info-bg: rgba(96, 165, 250, 0.14);
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    min-height: 100vh;
+    padding-bottom: calc(82px + env(safe-area-inset-bottom));
+  }
+  header {
+    position: sticky; top: 0; z-index: 30;
+    background: rgba(21, 16, 13, 0.94);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    padding: calc(14px + env(safe-area-inset-top)) 16px 12px 16px;
+  }
+  .header-row {
+    max-width: 680px; margin: 0 auto;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand-icon {
+    width: 36px; height: 36px; border-radius: 10px;
+    background: linear-gradient(135deg, var(--brass), var(--brass-dark));
+    display: flex; align-items: center; justify-content: center;
+    color: #1A120C; font-weight: 800; font-size: 18px;
+    box-shadow: 0 2px 10px var(--brass-glow);
+  }
+  .brand h1 { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: 0.2px; }
+  .brand p { margin: 1px 0 0 0; font-size: 12px; color: var(--muted); }
+  .header-actions { display: flex; gap: 8px; }
+  .icon-btn {
+    background: var(--surface-2); color: var(--brass);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 8px 11px; font-size: 13px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; gap: 5px;
+  }
+  .icon-btn:active { transform: scale(0.96); }
+
+  main { max-width: 680px; margin: 0 auto; padding: 14px 16px; }
+
+  .banner {
+    border-radius: 14px; padding: 13px 15px; margin-bottom: 12px;
+    font-size: 13.5px; line-height: 1.45;
+    display: flex; flex-direction: column; gap: 8px;
+  }
+  .banner.warn { background: var(--warn-bg); border: 1px solid rgba(251, 191, 36, 0.35); color: #FDE68A; }
+  .banner.danger { background: var(--danger-bg); border: 1px solid rgba(248, 113, 113, 0.35); color: #FECACA; }
+  .banner.info { background: var(--info-bg); border: 1px solid rgba(96, 165, 250, 0.35); color: #BFDBFE; }
+  .banner-title { font-weight: 700; display: flex; align-items: center; gap: 6px; font-size: 14px; }
+  .banner-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 2px; }
+
+  .box-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px;
+    margin-bottom: 14px;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 6px 20px rgba(0,0,0,0.28);
+  }
+  .box-stripe {
+    position: absolute; left: 0; top: 0; bottom: 0; width: 5px;
+  }
+  .box-top {
+    display: flex; justify-content: space-between; align-items: flex-start;
+    gap: 10px; padding-left: 6px; margin-bottom: 10px;
+  }
+  .box-name { margin: 0; font-size: 19px; font-weight: 700; }
+  .box-sub { font-size: 12px; color: var(--muted); margin-top: 3px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    white-space: nowrap;
+  }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); border: 1px solid rgba(74,222,128,0.28); }
+  .pill.warn { background: var(--warn-bg); color: var(--warn); border: 1px solid rgba(251,191,36,0.32); }
+  .pill.danger { background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(248,113,113,0.32); }
+  .pill.muted { background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+
+  .meta-row {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    padding-left: 6px; margin-bottom: 12px; font-size: 12.5px; color: var(--muted);
+  }
+
+  .alert-inline {
+    margin: 0 0 12px 6px; padding: 10px 12px; border-radius: 10px;
+    font-size: 13px; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  }
+  .alert-inline.out { background: var(--warn-bg); border: 1px solid rgba(251,191,36,0.3); color: #FDE68A; }
+  .alert-inline.bat { background: var(--danger-bg); border: 1px solid rgba(248,113,113,0.3); color: #FECACA; }
+
+  .unlock-btn {
+    width: calc(100% - 6px); margin-left: 6px;
+    background: linear-gradient(135deg, var(--brass), var(--brass-dark));
+    color: #19110B; border: none; border-radius: 13px;
+    padding: 15px 18px; font-size: 16.5px; font-weight: 800;
+    letter-spacing: 0.2px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; gap: 9px;
+    box-shadow: 0 4px 16px var(--brass-glow);
+    transition: transform 0.08s ease, opacity 0.15s ease;
+  }
+  .unlock-btn:active { transform: scale(0.985); }
+  .unlock-btn:disabled { opacity: 0.58; cursor: wait; }
+
+  .hint-line {
+    font-size: 11.5px; color: var(--muted); text-align: center;
+    margin: 7px 0 12px 6px;
+  }
+
+  .secondary-row {
+    display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;
+    padding-left: 6px;
+  }
+  .sec-btn {
+    background: var(--surface-2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 9px 6px; font-size: 12.5px; font-weight: 600;
+    cursor: pointer; text-align: center;
+  }
+  .sec-btn:active { background: #362921; }
+  .sec-btn.small-ok { background: rgba(74,222,128,0.16); color: var(--ok); border-color: rgba(74,222,128,0.35); padding: 7px 11px; white-space: nowrap; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 16px; margin-bottom: 14px;
+  }
+  .card h2 { margin: 0 0 10px 0; font-size: 16px; color: var(--brass); }
+  .card p { margin: 6px 0; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+
+  .log-item {
+    display: flex; justify-content: space-between; align-items: center; gap: 10px;
+    padding: 11px 0; border-bottom: 1px solid var(--border);
+  }
+  .log-item:last-child { border-bottom: none; }
+  .log-main { font-size: 14px; font-weight: 600; }
+  .log-time { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12.5px; color: var(--muted); margin-bottom: 5px; font-weight: 600; }
+  .field input, .field select, .field textarea {
+    width: 100%; background: var(--bg); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px;
+    padding: 11px 12px; font-size: 14.5px; font-family: inherit;
+  }
+  .field input:focus, .field textarea:focus { outline: none; border-color: var(--brass); }
+
+  .toggle-row {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+  }
+  .toggle-row:last-child { border-bottom: none; }
+  .toggle-row strong { display: block; font-size: 14px; }
+  .toggle-row span { font-size: 12px; color: var(--muted); }
+  .switch {
+    width: 48px; height: 28px; appearance: none; -webkit-appearance: none;
+    background: #3A2E26; border-radius: 999px; position: relative; cursor: pointer; flex-shrink: 0;
+    transition: background 0.18s;
+  }
+  .switch:checked { background: var(--brass); }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px;
+    border-radius: 50%; background: #FFF; transition: transform 0.18s;
+  }
+  .switch:checked::after { transform: translateX(20px); }
+
+  .swatches { display: flex; gap: 10px; flex-wrap: wrap; }
+  .swatch {
+    width: 30px; height: 30px; border-radius: 50%; cursor: pointer;
+    border: 2px solid transparent;
+  }
+  .swatch.active { border-color: #FFF; transform: scale(1.12); }
+
+  nav.tabbar {
+    position: fixed; bottom: 0; left: 0; right: 0; z-index: 30;
+    background: rgba(27, 20, 16, 0.96);
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-top: 1px solid var(--border);
+    display: flex; justify-content: space-around;
+    padding: 8px 8px calc(8px + env(safe-area-inset-bottom)) 8px;
+  }
+  .tab-btn {
+    background: none; border: none; color: var(--muted);
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 3px;
+    padding: 4px 18px; border-radius: 10px;
+  }
+  .tab-btn .tab-ico { font-size: 20px; line-height: 1; }
+  .tab-btn.active { color: var(--brass); }
+
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(0, 0, 0, 0.72);
+    display: none; align-items: flex-end; justify-content: center;
+    padding: 12px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 18px; width: 100%; max-width: 560px;
+    max-height: 88vh; overflow-y: auto; padding: 18px;
+  }
+  .modal-head {
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 14px;
+  }
+  .modal-head h3 { margin: 0; font-size: 17px; color: var(--brass); }
+  .btn-row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .btn {
+    flex: 1; min-width: 110px; border: none; border-radius: 11px;
+    padding: 12px 14px; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .btn.primary { background: linear-gradient(135deg, var(--brass), var(--brass-dark)); color: #19110B; }
+  .btn.secondary { background: var(--surface-2); color: var(--text); border: 1px solid var(--border); }
+  .btn.danger { background: var(--danger-bg); color: var(--danger); border: 1px solid rgba(248,113,113,0.35); }
+
+  .toast {
+    position: fixed; left: 50%; bottom: calc(78px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(20px);
+    background: #2F241D; color: var(--text); border: 1px solid var(--brass);
+    border-radius: 12px; padding: 11px 16px; font-size: 13.5px; font-weight: 600;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+    opacity: 0; pointer-events: none; transition: all 0.22s ease; z-index: 60;
+    max-width: 92vw; text-align: center;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  .empty { text-align: center; padding: 36px 16px; color: var(--muted); font-size: 14px; }
+  .hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="header-row">
+    <div class="brand">
+      <div class="brand-icon">&#128274;</div>
+      <div>
+        <h1>Keepsake Lock</h1>
+        <p id="headerSub">iPhone &amp; Web BLE Controller (v21)</p>
+      </div>
+    </div>
+    <div class="header-actions">
+      <button class="icon-btn" id="btnQuickAdd" title="Add Box">+ Box</button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <!-- Dynamic Global Banners -->
+  <div id="globalBanners"></div>
+
+  <!-- TAB 1: BOXES -->
+  <section id="tabBoxes"></section>
+
+  <!-- TAB 2: EVENT LOG -->
+  <section id="tabLog" class="hidden">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+        <h2 style="margin:0;">Unlock &amp; Telemetry Log</h2>
+        <div style="display:flex;gap:6px;">
+          <button class="icon-btn" id="btnExportCsv">CSV</button>
+          <button class="icon-btn" id="btnClearLog" style="color:var(--danger);">Clear</button>
+        </div>
+      </div>
+      <div id="logList"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: SETTINGS & SHARE -->
+  <section id="tabSettings" class="hidden">
+    <div class="card">
+      <h2>Preferences &amp; Alerts</h2>
+      <div class="toggle-row">
+        <div>
+          <strong>Bench Simulator Mode</strong>
+          <span>Test unlocking, battery drops &amp; alerts without hardware</span>
+        </div>
+        <input type="checkbox" class="switch" id="setDemoMode">
+      </div>
+      <div class="toggle-row">
+        <div>
+          <strong>Broad BLE Scan Filter</strong>
+          <span>Show all nearby KeepsakeLock boxes instead of filtering by exact name</span>
+        </div>
+        <input type="checkbox" class="switch" id="setBroadFilter">
+      </div>
+      <div class="field" style="margin-top:12px;">
+        <label for="setWarnPct">Battery Warning Threshold (%)</label>
+        <input type="number" id="setWarnPct" min="10" max="95" step="1">
+      </div>
+      <div class="field">
+        <label for="setCutoff">Evening "Remotes Still Out" Banner After</label>
+        <input type="time" id="setCutoff">
+      </div>
+      <button class="btn primary" id="btnSaveSettings" style="width:100%;">Save Preferences</button>
+    </div>
+
+    <div class="card">
+      <h2>Share or Import Box Setup (#cfg=)</h2>
+      <p>Your box names and unlock tokens are packed into the URL <code>#cfg=</code> hash fragment—they stay strictly on your devices and are <strong>never sent to any server</strong>.</p>
+      <div class="btn-row">
+        <button class="btn primary" id="btnCopyShareLink">Copy Share Link</button>
+        <button class="btn secondary" id="btnOpenImport">Paste #cfg= Link</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>iPhone Bluefy Setup Guide</h2>
+      <p>Apple Safari does not support Web Bluetooth. On iPhone or iPad:</p>
+      <p>1. Install the free <strong>Bluefy – Web BLE Browser</strong> from the App Store.</p>
+      <p>2. Paste your shared Keepsake Lock link into Bluefy's address bar once—all boxes import automatically.</p>
+      <p>3. Bookmark the page in Bluefy. Before tapping <strong>Unlock</strong>, touch the front medallion on the keepsake box to wake it from deep sleep.</p>
+    </div>
+  </section>
+</main>
+
+<nav class="tabbar">
+  <button class="tab-btn active" data-tab="Boxes"><span class="tab-ico">&#128275;</span>Boxes</button>
+  <button class="tab-btn" data-tab="Log"><span class="tab-ico">&#128203;</span>Log</button>
+  <button class="tab-btn" data-tab="Settings"><span class="tab-ico">&#9881;&#65039;</span>Settings</button>
+</nav>
+
+<!-- Box Editor Modal -->
+<div class="modal-backdrop" id="boxModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 id="modalTitle">Edit Box</h3>
+      <button class="icon-btn" id="btnCloseModal">Close</button>
+    </div>
+    <input type="hidden" id="editBoxUid">
+    <div class="field">
+      <label for="editName">Friendly Room Name</label>
+      <input type="text" id="editName" placeholder="e.g. Living Room">
+    </div>
+    <div class="field">
+      <label for="editBle">BLE Advertised Name (must match firmware BOX_ID)</label>
+      <input type="text" id="editBle" placeholder="e.g. KeepsakeLock-01">
+    </div>
+    <div class="field">
+      <label for="editToken">Unlock Token (max 16 chars, must match UNLOCK_TOKEN)</label>
+      <input type="text" id="editToken" maxlength="16" placeholder="e.g. BOX1-9482">
+    </div>
+    <div class="field">
+      <label>Accent Color</label>
+      <div class="swatches" id="colorSwatches"></div>
+    </div>
+    <div class="btn-row">
+      <button class="btn primary" id="btnSaveBox">Save Box</button>
+      <button class="btn secondary" id="btnTestBoost">Bench: Test Boost 10s</button>
+    </div>
+    <div class="btn-row">
+      <button class="btn danger" id="btnDeleteBox">Delete Box</button>
+    </div>
+  </div>
+</div>
+
+<!-- Manual Import Modal -->
+<div class="modal-backdrop" id="importModal">
+  <div class="modal">
+    <div class="modal-head">
+      <h3>Import #cfg= Share Link</h3>
+      <button class="icon-btn" id="btnCloseImport">Close</button>
+    </div>
+    <div class="field">
+      <label for="importInput">Paste the link shared from the Android app</label>
+      <textarea id="importInput" rows="4" placeholder="https://.../#cfg=..."></textarea>
+    </div>
+    <div class="btn-row">
+      <button class="btn primary" id="btnDoImport">Import Boxes</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+  // === v21 ESP32-C3 BLE GATT CONTRACT (matches keepsake_lock_v21.ino) ===
+  const SERVICE_UUID   = "7e2a0001-9c4f-4b8d-a31e-6f5c2d1b0001";
+  const CHAR_CMD_UUID  = "7e2a0002-9c4f-4b8d-a31e-6f5c2d1b0001";
+  const CHAR_STAT_UUID = "7e2a0003-9c4f-4b8d-a31e-6f5c2d1b0001";
+  const CHAR_TELE_UUID = "7e2a0004-9c4f-4b8d-a31e-6f5c2d1b0001";
+
+  const STORAGE_KEY = "keepsake_lock_v21_state";
+  const COLORS = ["#D4A85F", "#60A5FA", "#4ADE80", "#F472B6", "#A78BFA", "#FB923C"];
+
+  const DEFAULT_STATE = {
+    settings: {
+      demoMode: false,
+      broadFilter: false,
+      warnPct: 75,
+      cutoffTime: "20:30"
+    },
+    boxes: [
+      {
+        uid: "box-1", id: 1, name: "Living Room", ble: "KeepsakeLock-01",
+        token: "BOX1-9482", color: "#D4A85F",
+        lastBatteryPct: null, lastBatteryMv: null,
+        unlockCount: 0, lastResetAt: Date.now(),
+        lastUnlockAt: null, lastSyncAt: null, remotesOut: false
+      },
+      {
+        uid: "box-2", id: 2, name: "Master Bedroom", ble: "KeepsakeLock-02",
+        token: "BOX2-4719", color: "#60A5FA",
+        lastBatteryPct: null, lastBatteryMv: null,
+        unlockCount: 0, lastResetAt: Date.now(),
+        lastUnlockAt: null, lastSyncAt: null, remotesOut: false
+      }
+    ],
+    logs: []
+  };
+
+  let state = loadState();
+  let busyUid = null;
+  let busyMessage = "";
+  let selectedColor = COLORS[0];
+  let toastTimer = null;
+
+  // === STORAGE & BASE64URL #cfg= CODEC (1:1 Compatible with Android Kotlin App) ===
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return structuredCloneCompat(DEFAULT_STATE);
+      const parsed = JSON.parse(raw);
+      return {
+        settings: Object.assign({}, DEFAULT_STATE.settings, parsed.settings || {}),
+        boxes: Array.isArray(parsed.boxes) ? parsed.boxes : DEFAULT_STATE.boxes,
+        logs: Array.isArray(parsed.logs) ? parsed.logs : []
+      };
+    } catch {
+      return structuredCloneCompat(DEFAULT_STATE);
+    }
+  }
+
+  function saveState() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  }
+
+  function structuredCloneCompat(obj) {
+    return JSON.parse(JSON.stringify(obj));
+  }
+
+  function encodeConfigBase64Url(payloadObj) {
+    const json = JSON.stringify(payloadObj);
+    const bytes = new TextEncoder().encode(json);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  }
+
+  function decodeConfigBase64Url(str) {
+    let b64 = str.trim().replace(/-/g, "+").replace(/_/g, "/");
+    while (b64.length % 4) b64 += "=";
+    const bin = atob(b64);
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return JSON.parse(new TextDecoder().decode(bytes));
+  }
+
+  function buildShareUrl() {
+    const payload = {
+      v: 21,
+      warn: state.settings.warnPct,
+      cutoff: state.settings.cutoffTime,
+      boxes: state.boxes.map((b, i) => ({
+        id: b.id || (i + 1),
+        name: b.name,
+        ble: b.ble,
+        tok: b.token,
+        col: b.color || COLORS[i % COLORS.length]
+      }))
+    };
+    const base = window.location.href.split("#")[0].split("?")[0];
+    return `${base}#cfg=${encodeConfigBase64Url(payload)}`;
+  }
+
+  function tryImportHashString(rawInput, fromUrlBar = false) {
+    const match = String(rawInput || "").match(/#?cfg=([A-Za-z0-9\-_+=]+)/);
+    if (!match) return false;
+    try {
+      const cfg = decodeConfigBase64Url(match[1]);
+      if (!cfg || !Array.isArray(cfg.boxes) || cfg.boxes.length === 0) {
+        throw new Error("No boxes found in link");
+      }
+      const existingByBle = new Map(state.boxes.map(b => [b.ble, b]));
+      state.boxes = cfg.boxes.map((item, idx) => {
+        const ble = String(item.ble || `KeepsakeLock-0${idx + 1}`).trim();
+        const prev = existingByBle.get(ble);
+        return {
+          uid: prev ? prev.uid : `box-${Date.now()}-${idx}`,
+          id: Number(item.id) || (idx + 1),
+          name: String(item.name || `Box ${idx + 1}`).trim(),
+          ble,
+          token: String(item.tok || item.token || "").trim(),
+          color: item.col || item.color || COLORS[idx % COLORS.length],
+          lastBatteryPct: prev ? prev.lastBatteryPct : null,
+          lastBatteryMv: prev ? prev.lastBatteryMv : null,
+          unlockCount: prev ? prev.unlockCount : 0,
+          lastResetAt: prev ? prev.lastResetAt : Date.now(),
+          lastUnlockAt: prev ? prev.lastUnlockAt : null,
+          lastSyncAt: prev ? prev.lastSyncAt : null,
+          remotesOut: prev ? prev.remotesOut : false
+        };
+      });
+      if (typeof cfg.warn === "number") state.settings.warnPct = Math.min(95, Math.max(10, cfg.warn));
+      if (typeof cfg.cutoff === "string" && /^\d{2}:\d{2}$/.test(cfg.cutoff)) {
+        state.settings.cutoffTime = cfg.cutoff;
+      }
+      saveState();
+      if (fromUrlBar && window.history && window.history.replaceState) {
+        window.history.replaceState(null, "", window.location.pathname + window.location.search);
+      }
+      addLog("System", "IMPORT", `Imported ${state.boxes.length} box(es)`);
+      showToast(`Imported ${state.boxes.length} keepsake box(es) securely!`);
+      return true;
+    } catch (err) {
+      showToast("Could not import link: " + err.message);
+      return false;
+    }
+  }
+
+  // === BATTERY & HEURISTIC HELPERS ===
+  function getEffectiveBattery(box) {
+    if (typeof box.lastBatteryPct === "number") {
+      return {
+        pct: box.lastBatteryPct,
+        mv: box.lastBatteryMv,
+        isRealAdc: true
+      };
+    }
+    // Conservative fallback estimate if never synced with v21 ADC
+    const days = Math.max(0, (Date.now() - (box.lastResetAt || Date.now())) / 86400000);
+    const estDrain = days * 0.6 + (box.unlockCount || 0) * 0.05;
+    return {
+      pct: Math.max(0, Math.min(100, Math.round(100 - estDrain))),
+      mv: null,
+      isRealAdc: false
+    };
+  }
+
+  function isPastEveningCutoff() {
+    const [ch, cm] = (state.settings.cutoffTime || "20:30").split(":").map(Number);
+    const now = new Date();
+    return (now.getHours() * 60 + now.getMinutes()) >= (ch * 60 + cm);
+  }
+
+  function formatRelTime(ts) {
+    if (!ts) return "Never";
+    const diffMin = Math.floor((Date.now() - ts) / 60000);
+    if (diffMin < 1) return "Just now";
+    if (diffMin < 60) return `${diffMin}m ago`;
+    const hrs = Math.floor(diffMin / 60);
+    if (hrs < 24) return `${hrs}h ago`;
+    return `${Math.floor(hrs / 24)}d ago`;
+  }
+
+  function addLog(boxName, action, status) {
+    state.logs.unshift({
+      ts: Date.now(),
+      boxName,
+      action,
+      status,
+      source: state.settings.demoMode ? "SIM" : "WEB"
+    });
+    if (state.logs.length > 200) state.logs.length = 200;
+    saveState();
+  }
+
+  function showToast(msg) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+  }
+
+  // === BLE EXECUTION (REAL WEB BLUETOOTH + SIMULATOR MODE) ===
+  async function writeBleCharacteristic(char, text) {
+    const data = new TextEncoder().encode(text);
+    if (typeof char.writeValueWithResponse === "function") {
+      try { await char.writeValueWithResponse(data); return; } catch {}
+    }
+    if (typeof char.writeValueWithoutResponse === "function") {
+      try { await char.writeValueWithoutResponse(data); return; } catch {}
+    }
+    await char.writeValue(data);
+  }
+
+  function decodeDataView(dv) {
+    if (!dv) return "";
+    return new TextDecoder().decode(dv.buffer.slice(dv.byteOffset, dv.byteOffset + dv.byteLength)).trim();
+  }
+
+  function applyTelemetry(box, rawJson) {
+    try {
+      const t = JSON.parse(rawJson);
+      if (typeof t.u === "number") box.unlockCount = t.u;
+      if (typeof t.mv === "number" && t.mv > 1000) box.lastBatteryMv = t.mv;
+      if (typeof t.pct === "number") box.lastBatteryPct = Math.max(0, Math.min(100, t.pct));
+      if (typeof t.up === "number") box.lastResetAt = Date.now() - (t.up * 60000);
+      if (typeof t.lo === "number" && t.lo >= 0) {
+        box.lastUnlockAt = Date.now() - (t.lo * 60000);
+      }
+      box.lastSyncAt = Date.now();
+    } catch {}
+  }
+
+  async function runSimulatorCommand(box, action) {
+    busyUid = box.uid;
+    busyMessage = action === "UNLOCK" ? "Simulating unlock..." :
+                  action === "TEST_BOOST" ? "Holding 5.00V boost (10s)..." : "Simulating sync...";
+    render();
+    await new Promise(r => setTimeout(r, action === "TEST_BOOST" ? 2000 : 650));
+
+    let status = "OK";
+    if (!box.token) {
+      status = "DENIED";
+    } else if (action === "UNLOCK") {
+      if (box.lastUnlockAt && (Date.now() - box.lastUnlockAt) < 1500) {
+        status = "COOLDOWN";
+      } else {
+        box.unlockCount = (box.unlockCount || 0) + 1;
+        box.lastUnlockAt = Date.now();
+        box.remotesOut = true;
+        const curPct = typeof box.lastBatteryPct === "number" ? box.lastBatteryPct : 82;
+        box.lastBatteryPct = Math.max(5, curPct - 4);
+        box.lastBatteryMv = Math.round(3300 + (box.lastBatteryPct / 100) * 880);
+        box.lastSyncAt = Date.now();
+        status = "OK";
+      }
+    } else if (action === "RESET_BAT") {
+      box.unlockCount = 0;
+      box.lastResetAt = Date.now();
+      box.lastBatteryPct = 100;
+      box.lastBatteryMv = 4190;
+      box.lastSyncAt = Date.now();
+      status = "BAT_RESET_OK";
+    } else if (action === "SYNC") {
+      if (typeof box.lastBatteryPct !== "number") {
+        box.lastBatteryPct = 78;
+        box.lastBatteryMv = 3980;
+      }
+      box.lastSyncAt = Date.now();
+      status = "SYNC_OK";
+    } else if (action === "TEST_BOOST") {
+      status = "BOOST_TEST_10S";
+    }
+
+    addLog(box.name, action, status);
+    saveState();
+    busyUid = null;
+    busyMessage = "";
+    render();
+    showToast(`${box.name}: ${status} (Simulator)`);
+  }
+
+  async function executeBoxCommand(box, action) {
+    if (busyUid) return;
+    if (state.settings.demoMode) {
+      return runSimulatorCommand(box, action);
+    }
+    if (!navigator.bluetooth) {
+      showToast("Web Bluetooth unavailable here — open this link in Bluefy on iPhone or Chrome on Android.");
+      return;
+    }
+
+    busyUid = box.uid;
+    busyMessage = "Select box in Bluetooth picker...";
+    render();
+
+    let server = null;
+    try {
+      const filters = state.settings.broadFilter
+        ? [{ services: [SERVICE_UUID] }]
+        : (box.ble ? [{ name: box.ble }] : [{ services: [SERVICE_UUID] }]);
+
+      const device = await navigator.bluetooth.requestDevice({
+        filters,
+        optionalServices: [SERVICE_UUID]
+      });
+
+      busyMessage = "Connecting to " + (device.name || box.ble) + "...";
+      render();
+      server = await device.gatt.connect();
+      const service = await server.getPrimaryService(SERVICE_UUID);
+      const cmdChar  = await service.getCharacteristic(CHAR_CMD_UUID);
+      const statChar = await service.getCharacteristic(CHAR_STAT_UUID);
+      const teleChar = await service.getCharacteristic(CHAR_TELE_UUID);
+
+      let latestStatus = "";
+      let latestTele = "";
+      let resolveStatus = null;
+      const statusPromise = new Promise(res => { resolveStatus = res; });
+
+      try {
+        await statChar.startNotifications();
+        statChar.addEventListener("characteristicvaluechanged", (e) => {
+          const val = decodeDataView(e.target.value);
+          if (val && val !== "READY") {
+            latestStatus = val;
+            if (resolveStatus) resolveStatus(val);
+          }
+        });
+      } catch {}
+
+      try {
+        await teleChar.startNotifications();
+        teleChar.addEventListener("characteristicvaluechanged", (e) => {
+          const val = decodeDataView(e.target.value);
+          if (val && val.startsWith("{")) latestTele = val;
+        });
+      } catch {}
+
+      busyMessage = action === "UNLOCK" ? "Unlocking latch..." :
+                    action === "TEST_BOOST" ? "Holding 5.00V boost (10s)..." :
+                    action === "RESET_BAT" ? "Resetting charge..." : "Syncing telemetry...";
+      render();
+
+      await writeBleCharacteristic(cmdChar, `${action}:${box.token}`);
+
+      // Wait for notification or fallback poll read (important for Bluefy reliability)
+      await Promise.race([
+        statusPromise,
+        new Promise(r => setTimeout(r, action === "UNLOCK" ? 900 : 750))
+      ]);
+
+      if (!latestStatus) {
+        try { latestStatus = decodeDataView(await statChar.readValue()); } catch {}
+      }
+      if (!latestTele) {
+        try { latestTele = decodeDataView(await teleChar.readValue()); } catch {}
+      }
+
+      if (latestTele) applyTelemetry(box, latestTele);
+
+      const finalStatus = latestStatus || "SENT";
+      if (action === "UNLOCK" && finalStatus === "OK") {
+        box.lastUnlockAt = Date.now();
+        box.remotesOut = true;
+      } else if (action === "RESET_BAT" && finalStatus === "BAT_RESET_OK") {
+        box.unlockCount = 0;
+        box.lastResetAt = Date.now();
+      }
+
+      addLog(box.name, action, finalStatus);
+      saveState();
+
+      if (action === "TEST_BOOST") {
+        showToast("MT3608 held ON for 10s — check 5.00V with multimeter!");
+      } else if (finalStatus === "OK") {
+        showToast(`${box.name} unlocked!`);
+      } else if (finalStatus === "DENIED") {
+        showToast("Access denied — check box unlock token!");
+      } else if (finalStatus === "COOLDOWN") {
+        showToast("Solenoid cooling down — wait 2 seconds.");
+      } else {
+        showToast(`${box.name}: ${finalStatus}`);
+      }
+    } catch (err) {
+      if (err && err.name === "NotFoundError") {
+        showToast("Scan cancelled.");
+      } else {
+        const msg = (err && err.message) ? err.message : String(err);
+        addLog(box.name, action, "ERR: " + msg.slice(0, 40));
+        showToast("BLE Error: " + msg);
+      }
+    } finally {
+      if (server && server.connected) {
+        try { server.disconnect(); } catch {}
+      }
+      busyUid = null;
+      busyMessage = "";
+      render();
+    }
+  }
+
+  // === RENDERING ===
+  function renderBanners() {
+    const el = document.getElementById("globalBanners");
+    const html = [];
+
+    if (!navigator.bluetooth && !state.settings.demoMode) {
+      html.push(`
+        <div class="banner info">
+          <div class="banner-title">&#128241; Open in Bluefy on iPhone for Bluetooth</div>
+          <div>This browser does not support Web Bluetooth (Apple Safari blocks it). Copy this link and open it in the free <strong>Bluefy – Web BLE Browser</strong> app—or enable <strong>Bench Simulator Mode</strong> in Settings to preview the app right now.</div>
+          <div class="banner-actions">
+            <button class="icon-btn" onclick="window._copyCurrent()">Copy Setup Link for Bluefy</button>
+            <button class="icon-btn" onclick="window._enableDemo()">Try Simulator Mode</button>
+          </div>
+        </div>
+      `);
+    }
+
+    if (state.settings.demoMode) {
+      html.push(`
+        <div class="banner warn">
+          <div class="banner-title">&#129514; Bench Simulator Mode Active</div>
+          <div>Simulated BLE unlocks &amp; battery readings are enabled so you can test before hardware arrives. Turn off in Settings when your ESP32-C3 is ready.</div>
+        </div>
+      `);
+    }
+
+    // Low battery summary banner
+    const lowBoxes = state.boxes.filter(b => getEffectiveBattery(b).pct <= state.settings.warnPct);
+    if (lowBoxes.length > 0) {
+      const names = lowBoxes.map(b => `${escapeHtml(b.name)} (${getEffectiveBattery(b).pct}%)`).join(", ");
+      html.push(`
+        <div class="banner danger">
+          <div class="banner-title">&#128267; Battery Alert (&le; ${state.settings.warnPct}%)</div>
+          <div>Charge soon: <strong>${names}</strong></div>
+        </div>
+      `);
+    }
+
+    // Evening "Remotes Still Out" banner
+    const outBoxes = state.boxes.filter(b => b.remotesOut);
+    if (outBoxes.length > 0 && isPastEveningCutoff()) {
+      const names = outBoxes.map(b => escapeHtml(b.name)).join(", ");
+      html.push(`
+        <div class="banner warn">
+          <div class="banner-title">&#128250; Remotes Still Out?</div>
+          <div>Unlocked earlier today with no return check-in: <strong>${names}</strong></div>
+        </div>
+      `);
+    }
+
+    el.innerHTML = html.join("");
+  }
+
+  function renderBoxes() {
+    const container = document.getElementById("tabBoxes");
+    if (state.boxes.length === 0) {
+      container.innerHTML = `<div class="empty">No keepsake boxes yet.<br><br><button class="btn primary" onclick="window._openEditor(null)">+ Add Your First Box</button></div>`;
+      return;
+    }
+
+    container.innerHTML = state.boxes.map(box => {
+      const bat = getEffectiveBattery(box);
+      const isBusy = busyUid === box.uid;
+      const batClass = bat.pct <= 35 ? "danger" : (bat.pct <= state.settings.warnPct ? "warn" : "ok");
+      const batLabel = bat.isRealAdc
+        ? `${bat.pct}%${bat.mv ? " · " + (bat.mv / 1000).toFixed(2) + "V" : ""}`
+        : `Est. ${bat.pct}%`;
+
+      let inlineAlerts = "";
+      if (box.remotesOut) {
+        inlineAlerts += `
+          <div class="alert-inline out">
+            <span>&#128250; Opened ${formatRelTime(box.lastUnlockAt)} — remotes out</span>
+            <button class="sec-btn small-ok" onclick="window._markReturned('${box.uid}')">&#10003; Returned</button>
+          </div>`;
+      }
+      if (bat.pct <= state.settings.warnPct) {
+        inlineAlerts += `
+          <div class="alert-inline bat">
+            <span>&#9889; Battery at ${bat.pct}% — plug in USB-C to recharge</span>
+          </div>`;
+      }
+
+      return `
+        <div class="box-card">
+          <div class="box-stripe" style="background:${box.color || '#D4A85F'};"></div>
+          <div class="box-top">
+            <div>
+              <h2 class="box-name">${escapeHtml(box.name)}</h2>
+              <div class="box-sub">${escapeHtml(box.ble)} · ${box.unlockCount || 0} unlocks</div>
+            </div>
+            <span class="pill ${batClass}" title="${bat.isRealAdc ? 'Real LiPo ADC Voltage' : 'Estimated until synced'}">&#128267; ${batLabel}</span>
+          </div>
+          <div class="meta-row">
+            <span>Last opened: <strong>${formatRelTime(box.lastUnlockAt)}</strong></span>
+            <span>&bull;</span>
+            <span>Synced: <strong>${formatRelTime(box.lastSyncAt)}</strong></span>
+          </div>
+          ${inlineAlerts}
+          <button class="unlock-btn" ${busyUid ? "disabled" : ""} onclick="window._cmd('${box.uid}','UNLOCK')">
+            ${isBusy ? "&#8987; " + escapeHtml(busyMessage) : "&#128275; Tap to Unlock"}
+          </button>
+          <div class="hint-line">Touch the box medallion first to wake from deep sleep</div>
+          <div class="secondary-row">
+            <button class="sec-btn" ${busyUid ? "disabled" : ""} onclick="window._cmd('${box.uid}','SYNC')">&#8635; Sync</button>
+            <button class="sec-btn" ${busyUid ? "disabled" : ""} onclick="window._cmd('${box.uid}','RESET_BAT')">&#128267; Charged</button>
+            <button class="sec-btn" onclick="window._openEditor('${box.uid}')">&#9998; Edit</button>
+          </div>
+        </div>`;
+    }).join("");
+  }
+
+  function renderLogs() {
+    const el = document.getElementById("logList");
+    if (!state.logs.length) {
+      el.innerHTML = `<div class="empty">No events logged yet. Tap Unlock or Sync on any box to begin.</div>`;
+      return;
+    }
+    el.innerHTML = state.logs.map(entry => {
+      const cls = entry.status === "OK" || entry.status.endsWith("_OK") || entry.status === "RETURNED" ? "ok" :
+                  entry.status === "COOLDOWN" ? "warn" :
+                  entry.status.startsWith("ERR") || entry.status === "DENIED" ? "danger" : "muted";
+      const d = new Date(entry.ts);
+      const timeStr = d.toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      return `
+        <div class="log-item">
+          <div>
+            <div class="log-main">${escapeHtml(entry.boxName)} · ${escapeHtml(entry.action)}</div>
+            <div class="log-time">${timeStr} · ${escapeHtml(entry.source || "WEB")}</div>
+          </div>
+          <span class="pill ${cls}">${escapeHtml(entry.status)}</span>
+        </div>`;
+    }).join("");
+  }
+
+  function renderSettings() {
+    document.getElementById("setDemoMode").checked = !!state.settings.demoMode;
+    document.getElementById("setBroadFilter").checked = !!state.settings.broadFilter;
+    document.getElementById("setWarnPct").value = state.settings.warnPct;
+    document.getElementById("setCutoff").value = state.settings.cutoffTime || "20:30";
+  }
+
+  function render() {
+    renderBanners();
+    renderBoxes();
+    renderLogs();
+    renderSettings();
+  }
+
+  function escapeHtml(s) {
+    return String(s == null ? "" : s)
+      .replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+
+  // === MODALS & ACTIONS ===
+  function openEditor(uid) {
+    const box = uid ? state.boxes.find(b => b.uid === uid) : null;
+    document.getElementById("modalTitle").textContent = box ? "Edit Keepsake Box" : "Add Keepsake Box";
+    document.getElementById("editBoxUid").value = box ? box.uid : "";
+    const nextNum = state.boxes.length + 1;
+    document.getElementById("editName").value = box ? box.name : `Room ${nextNum}`;
+    document.getElementById("editBle").value = box ? box.ble : `KeepsakeLock-0${nextNum}`;
+    document.getElementById("editToken").value = box ? box.token : `BOX${nextNum}-${Math.floor(1000 + Math.random() * 9000)}`;
+    selectedColor = box ? (box.color || COLORS[0]) : COLORS[(nextNum - 1) % COLORS.length];
+    document.getElementById("btnDeleteBox").style.display = box ? "block" : "none";
+    document.getElementById("btnTestBoost").style.display = box ? "block" : "none";
+
+    const sw = document.getElementById("colorSwatches");
+    sw.innerHTML = COLORS.map(c =>
+      `<div class="swatch ${c === selectedColor ? 'active' : ''}" style="background:${c};" onclick="window._pickColor('${c}')"></div>`
+    ).join("");
+    document.getElementById("boxModal").classList.add("open");
+  }
+
+  window._pickColor = (c) => {
+    selectedColor = c;
+    document.querySelectorAll(".swatch").forEach(el => {
+      el.classList.toggle("active", el.style.backgroundColor && rgbToHex(el.style.backgroundColor) === c.toLowerCase());
+    });
+  };
+
+  function rgbToHex(rgb) {
+    const m = rgb.match(/\d+/g);
+    if (!m) return rgb.toLowerCase();
+    return "#" + m.slice(0, 3).map(n => Number(n).toString(16).padStart(2, "0")).join("");
+  }
+
+  window._openEditor = openEditor;
+
+  window._cmd = (uid, action) => {
+    const box = state.boxes.find(b => b.uid === uid);
+    if (box) executeBoxCommand(box, action);
+  };
+
+  window._markReturned = (uid) => {
+    const box = state.boxes.find(b => b.uid === uid);
+    if (!box) return;
+    box.remotesOut = false;
+    addLog(box.name, "CHECK-IN", "RETURNED");
+    saveState();
+    render();
+    showToast(`${box.name} marked as remotes returned.`);
+  };
+
+  window._copyCurrent = async () => {
+    try {
+      await navigator.clipboard.writeText(buildShareUrl());
+      showToast("Link copied! Paste it into Bluefy on iPhone.");
+    } catch {
+      prompt("Copy this link and open in Bluefy:", buildShareUrl());
+    }
+  };
+
+  window._enableDemo = () => {
+    state.settings.demoMode = true;
+    saveState();
+    render();
+    showToast("Bench Simulator Mode enabled!");
+  };
+
+  // === EVENT LISTENERS ===
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const target = btn.dataset.tab;
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b === btn));
+      ["Boxes", "Log", "Settings"].forEach(name => {
+        document.getElementById("tab" + name).classList.toggle("hidden", name !== target);
+      });
+    });
+  });
+
+  document.getElementById("btnQuickAdd").addEventListener("click", () => openEditor(null));
+  document.getElementById("btnCloseModal").addEventListener("click", () => document.getElementById("boxModal").classList.remove("open"));
+
+  document.getElementById("btnSaveBox").addEventListener("click", () => {
+    const uid = document.getElementById("editBoxUid").value;
+    const name = document.getElementById("editName").value.trim();
+    const ble = document.getElementById("editBle").value.trim();
+    const token = document.getElementById("editToken").value.trim();
+    if (!name || !ble || !token) {
+      showToast("Please fill in Room Name, BLE Name, and Token.");
+      return;
+    }
+    if (uid) {
+      const box = state.boxes.find(b => b.uid === uid);
+      if (box) { box.name = name; box.ble = ble; box.token = token; box.color = selectedColor; }
+    } else {
+      state.boxes.push({
+        uid: "box-" + Date.now(),
+        id: state.boxes.length + 1,
+        name, ble, token, color: selectedColor,
+        lastBatteryPct: null, lastBatteryMv: null,
+        unlockCount: 0, lastResetAt: Date.now(),
+        lastUnlockAt: null, lastSyncAt: null, remotesOut: false
+      });
+    }
+    saveState();
+    document.getElementById("boxModal").classList.remove("open");
+    render();
+    showToast("Box saved.");
+  });
+
+  document.getElementById("btnDeleteBox").addEventListener("click", () => {
+    const uid = document.getElementById("editBoxUid").value;
+    if (!uid || !confirm("Delete this box profile?")) return;
+    state.boxes = state.boxes.filter(b => b.uid !== uid);
+    saveState();
+    document.getElementById("boxModal").classList.remove("open");
+    render();
+    showToast("Box removed.");
+  });
+
+  document.getElementById("btnTestBoost").addEventListener("click", () => {
+    const uid = document.getElementById("editBoxUid").value;
+    const box = state.boxes.find(b => b.uid === uid);
+    document.getElementById("boxModal").classList.remove("open");
+    if (box) executeBoxCommand(box, "TEST_BOOST");
+  });
+
+  document.getElementById("btnSaveSettings").addEventListener("click", () => {
+    state.settings.demoMode = document.getElementById("setDemoMode").checked;
+    state.settings.broadFilter = document.getElementById("setBroadFilter").checked;
+    state.settings.warnPct = Math.min(95, Math.max(10, Number(document.getElementById("setWarnPct").value) || 75));
+    state.settings.cutoffTime = document.getElementById("setCutoff").value || "20:30";
+    saveState();
+    render();
+    showToast("Preferences saved.");
+  });
+
+  document.getElementById("btnCopyShareLink").addEventListener("click", () => window._copyCurrent());
+  document.getElementById("btnOpenImport").addEventListener("click", () => {
+    document.getElementById("importInput").value = "";
+    document.getElementById("importModal").classList.add("open");
+  });
+  document.getElementById("btnCloseImport").addEventListener("click", () => document.getElementById("importModal").classList.remove("open"));
+  document.getElementById("btnDoImport").addEventListener("click", () => {
+    const txt = document.getElementById("importInput").value;
+    if (tryImportHashString(txt, false)) {
+      document.getElementById("importModal").classList.remove("open");
+      render();
+    }
+  });
+
+  document.getElementById("btnClearLog").addEventListener("click", () => {
+    if (!confirm("Clear unlock log?")) return;
+    state.logs = [];
+    saveState();
+    render();
+  });
+
+  document.getElementById("btnExportCsv").addEventListener("click", () => {
+    const rows = [["Timestamp", "Box", "Action", "Status", "Source"]];
+    state.logs.forEach(l => rows.push([new Date(l.ts).toISOString(), l.boxName, l.action, l.status, l.source || "WEB"]));
+    const csv = rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "keepsake_unlock_log.csv";
+    a.click();
+  });
+
+  // Auto-import #cfg= if launched from Android "Share iPhone Link"
+  if (window.location.hash && window.location.hash.includes("cfg=")) {
+    tryImportHashString(window.location.hash, true);
+  }
+  render();
+})();
+</script>
+</body>
+</html>

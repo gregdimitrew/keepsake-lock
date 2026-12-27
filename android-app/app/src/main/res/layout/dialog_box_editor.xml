@@ -1,0 +1,86 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="20dp">
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Friendly Room Name"
+            android:textColor="@color/muted_text"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/etBoxName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:hint="e.g. Living Room"
+            android:inputType="textCapWords"
+            android:textColor="@color/cream_text" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="BLE Device Name (matches BOX_ID in firmware)"
+            android:textColor="@color/muted_text"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/etBleName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:hint="e.g. KeepsakeLock-01"
+            android:inputType="textNoSuggestions"
+            android:textColor="@color/cream_text" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Secret Unlock Token (max 16 chars)"
+            android:textColor="@color/muted_text"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/etToken"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:hint="e.g. BOX1-9482"
+            android:inputType="textNoSuggestions"
+            android:maxLength="16"
+            android:textColor="@color/cream_text" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Color Hex (e.g. #D4A85F, #60A5FA, #4ADE80)"
+            android:textColor="@color/muted_text"
+            android:textSize="12sp" />
+
+        <EditText
+            android:id="@+id/etColor"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="14dp"
+            android:hint="#D4A85F"
+            android:inputType="textNoSuggestions"
+            android:textColor="@color/cream_text" />
+
+        <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnBenchBoost"
+            style="@style/Widget.Material3.Button.OutlinedButton"
+            android:layout_width="match_parent"
+            android:layout_height="42dp"
+            android:text="Bench Tool: Test MT3608 Boost (10s)"
+            android:textColor="@color/brass"
+            android:textSize="12.5sp" />
+    </LinearLayout>
+</ScrollView>

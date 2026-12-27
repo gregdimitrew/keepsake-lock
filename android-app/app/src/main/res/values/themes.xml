@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.KeepsakeLock" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/brass</item>
+        <item name="colorOnPrimary">@color/ink_on_brass</item>
+        <item name="colorSecondary">@color/brass_dark</item>
+        <item name="colorSurface">@color/walnut_surface</item>
+        <item name="android:colorBackground">@color/walnut_bg</item>
+        <item name="android:statusBarColor">@color/walnut_bg</item>
+        <item name="android:navigationBarColor">@color/walnut_surface</item>
+    </style>
+</resources>
