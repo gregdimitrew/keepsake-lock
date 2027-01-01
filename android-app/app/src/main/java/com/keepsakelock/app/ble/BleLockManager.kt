@@ -84,19 +84,24 @@ class BleLockManager(private val context: Context) {
                 val dev = result.device ?: return
                 val foundName = dev.name ?: result.scanRecord?.deviceName ?: ""
                 if (foundName.equals(box.bleName, ignoreCase = true)) {
-                    stopScanOnly(scanner)
-                    mainHandler.removeCallbacks(timeoutRunnable)
-                    onProgress("Connecting to ${box.bleName}...")
-                    connectAndRun(dev, box, action, onProgress, onComplete)
+                    mainHandler.post {
+                        if (finished) return@post
+                        stopScanOnly(scanner)
+                        mainHandler.removeCallbacks(timeoutRunnable)
+                        onProgress("Connecting to ${box.bleName}...")
+                        connectAndRun(dev, box, action, onProgress, onComplete)
+                    }
                 }
             }
 
             override fun onScanFailed(errorCode: Int) {
-                mainHandler.removeCallbacks(timeoutRunnable)
-                finishWith(
-                    BleCommandResult(false, "SCAN_ERR_$errorCode", errorMessage = "BLE scan failed (code $errorCode)."),
-                    onComplete
-                )
+                mainHandler.post {
+                    mainHandler.removeCallbacks(timeoutRunnable)
+                    finishWith(
+                        BleCommandResult(false, "SCAN_ERR_$errorCode", errorMessage = "BLE scan failed (code $errorCode)."),
+                        onComplete
+                    )
+                }
             }
         }
         activeScanCallback = scanCallback
@@ -135,6 +140,10 @@ class BleLockManager(private val context: Context) {
         var commandSent = false
         var awaitingTeleRead = false
 
+        fun reportProgress(msg: String) {
+            if (!finished) onProgress(msg)
+        }
+
         val gattTimeout = Runnable {
             if (!finished) {
                 if (latestStatus.isNotEmpty()) {
@@ -163,7 +172,7 @@ class BleLockManager(private val context: Context) {
                 "RESET_BAT" -> "Resetting charge..."
                 else -> "Syncing telemetry..."
             }
-            onProgress(msg)
+            reportProgress(msg)
 
             val payload = "$action:${box.token}".toByteArray(StandardCharsets.UTF_8)
             val wrote = writeCharCompat(gatt, cc, payload)
@@ -193,7 +202,6 @@ class BleLockManager(private val context: Context) {
                 val target = if (cccdStage == 0) statChar else teleChar
                 cccdStage++
                 if (target != null && enableNotify(gatt, target)) {
-                    // Guard against silent dropped descriptor callback
                     val wd = Runnable { advanceSetup(gatt) }
                     cccdWatchdog = wd
                     mainHandler.postDelayed(wd, 1200L)
@@ -222,32 +230,50 @@ class BleLockManager(private val context: Context) {
             }
         }
 
+        fun handleIncomingOnMain(gatt: BluetoothGatt, uuidStr: String, bytes: ByteArray, fromRead: Boolean) {
+            if (finished) return
+            val text = String(bytes, StandardCharsets.UTF_8).trim()
+            if (uuidStr.equals(BleConstants.CHAR_TELE_UUID.toString(), ignoreCase = true)) {
+                TelemetryPayload.parse(text)?.let { latestTelemetry = it }
+                if (fromRead && latestStatus.isNotEmpty()) {
+                    completeWithStatus(gatt)
+                }
+            } else if (uuidStr.equals(BleConstants.CHAR_STAT_UUID.toString(), ignoreCase = true)) {
+                if (text.isNotEmpty() && text != "READY") {
+                    latestStatus = text
+                    mainHandler.postDelayed({ completeWithStatus(gatt) }, 280L)
+                }
+            }
+        }
+
+        // All BluetoothGattCallback methods dispatch onto mainHandler so UI updates never run on Binder threads!
         val callback = object : BluetoothGattCallback() {
             override fun onConnectionStateChange(gatt: BluetoothGatt, status: Int, newState: Int) {
-                if (newState == BluetoothProfile.STATE_CONNECTED) {
-                    onProgress("Negotiating BLE link...")
-                    // Brief delay avoids Bluedroid collision with ESP32 onConnect telemetry notify
-                    mainHandler.postDelayed({
-                        if (!finished && !servicesRequested) {
-                            val mtuQueued = gatt.requestMtu(247)
-                            if (!mtuQueued) {
-                                servicesRequested = true
-                                onProgress("Discovering lock service...")
-                                gatt.discoverServices()
-                            } else {
-                                // Fallback if OEM doesn't fire onMtuChanged
-                                mainHandler.postDelayed({
-                                    if (!finished && !servicesRequested) {
-                                        servicesRequested = true
-                                        onProgress("Discovering lock service...")
-                                        gatt.discoverServices()
-                                    }
-                                }, 1200L)
+                mainHandler.post {
+                    if (finished) return@post
+                    if (newState == BluetoothProfile.STATE_CONNECTED) {
+                        reportProgress("Negotiating BLE link...")
+                        // Brief delay avoids Bluedroid collision with ESP32 onConnect telemetry notify
+                        mainHandler.postDelayed({
+                            if (!finished && !servicesRequested) {
+                                val mtuQueued = gatt.requestMtu(247)
+                                if (!mtuQueued) {
+                                    servicesRequested = true
+                                    reportProgress("Discovering lock service...")
+                                    gatt.discoverServices()
+                                } else {
+                                    // Fallback if OEM doesn't fire onMtuChanged
+                                    mainHandler.postDelayed({
+                                        if (!finished && !servicesRequested) {
+                                            servicesRequested = true
+                                            reportProgress("Discovering lock service...")
+                                            gatt.discoverServices()
+                                        }
+                                    }, 1200L)
+                                }
                             }
-                        }
-                    }, 250L)
-                } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                    if (!finished) {
+                        }, 250L)
+                    } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
                         mainHandler.removeCallbacks(gattTimeout)
                         if (latestStatus.isNotEmpty()) {
                             finishWith(BleCommandResult(latestStatus != "DENIED", latestStatus, latestTelemetry), onComplete)
@@ -262,40 +288,45 @@ class BleLockManager(private val context: Context) {
             }
 
             override fun onMtuChanged(gatt: BluetoothGatt, mtu: Int, status: Int) {
-                if (!finished && !servicesRequested) {
-                    servicesRequested = true
-                    onProgress("Discovering lock service...")
-                    gatt.discoverServices()
+                mainHandler.post {
+                    if (!finished && !servicesRequested) {
+                        servicesRequested = true
+                        reportProgress("Discovering lock service...")
+                        gatt.discoverServices()
+                    }
                 }
             }
 
             override fun onServicesDiscovered(gatt: BluetoothGatt, status: Int) {
-                if (status != BluetoothGatt.GATT_SUCCESS) {
-                    mainHandler.removeCallbacks(gattTimeout)
-                    finishWith(BleCommandResult(false, "SVC_ERR", errorMessage = "GATT service error ($status)."), onComplete)
-                    return
-                }
-                val svc = gatt.getService(BleConstants.SERVICE_UUID)
-                if (svc == null) {
-                    mainHandler.removeCallbacks(gattTimeout)
-                    finishWith(BleCommandResult(false, "NO_SVC", errorMessage = "KeepsakeLock service not found."), onComplete)
-                    return
-                }
-                cmdChar = svc.getCharacteristic(BleConstants.CHAR_CMD_UUID)
-                statChar = svc.getCharacteristic(BleConstants.CHAR_STAT_UUID)
-                teleChar = svc.getCharacteristic(BleConstants.CHAR_TELE_UUID)
+                mainHandler.post {
+                    if (finished) return@post
+                    if (status != BluetoothGatt.GATT_SUCCESS) {
+                        mainHandler.removeCallbacks(gattTimeout)
+                        finishWith(BleCommandResult(false, "SVC_ERR", errorMessage = "GATT service error ($status)."), onComplete)
+                        return@post
+                    }
+                    val svc = gatt.getService(BleConstants.SERVICE_UUID)
+                    if (svc == null) {
+                        mainHandler.removeCallbacks(gattTimeout)
+                        finishWith(BleCommandResult(false, "NO_SVC", errorMessage = "KeepsakeLock service not found."), onComplete)
+                        return@post
+                    }
+                    cmdChar = svc.getCharacteristic(BleConstants.CHAR_CMD_UUID)
+                    statChar = svc.getCharacteristic(BleConstants.CHAR_STAT_UUID)
+                    teleChar = svc.getCharacteristic(BleConstants.CHAR_TELE_UUID)
 
-                if (cmdChar == null || statChar == null) {
-                    mainHandler.removeCallbacks(gattTimeout)
-                    finishWith(BleCommandResult(false, "NO_CHAR", errorMessage = "Missing GATT characteristics."), onComplete)
-                    return
+                    if (cmdChar == null || statChar == null) {
+                        mainHandler.removeCallbacks(gattTimeout)
+                        finishWith(BleCommandResult(false, "NO_CHAR", errorMessage = "Missing GATT characteristics."), onComplete)
+                        return@post
+                    }
+                    cccdStage = 0
+                    advanceSetup(gatt)
                 }
-                cccdStage = 0
-                advanceSetup(gatt)
             }
 
             override fun onDescriptorWrite(gatt: BluetoothGatt, descriptor: BluetoothGattDescriptor, status: Int) {
-                advanceSetup(gatt)
+                mainHandler.post { advanceSetup(gatt) }
             }
 
             override fun onCharacteristicChanged(
@@ -303,7 +334,9 @@ class BleLockManager(private val context: Context) {
                 characteristic: BluetoothGattCharacteristic,
                 value: ByteArray
             ) {
-                handleIncoming(gatt, characteristic.uuid.toString(), value, fromRead = false)
+                val uuidStr = characteristic.uuid.toString()
+                val copy = value.copyOf()
+                mainHandler.post { handleIncomingOnMain(gatt, uuidStr, copy, fromRead = false) }
             }
 
             @Deprecated("Deprecated in API 33")
@@ -313,7 +346,9 @@ class BleLockManager(private val context: Context) {
                 characteristic: BluetoothGattCharacteristic
             ) {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                    handleIncoming(gatt, characteristic.uuid.toString(), characteristic.value ?: ByteArray(0), fromRead = false)
+                    val uuidStr = characteristic.uuid.toString()
+                    val copy = characteristic.value?.copyOf() ?: ByteArray(0)
+                    mainHandler.post { handleIncomingOnMain(gatt, uuidStr, copy, fromRead = false) }
                 }
             }
 
@@ -323,7 +358,9 @@ class BleLockManager(private val context: Context) {
                 value: ByteArray,
                 status: Int
             ) {
-                handleIncoming(gatt, characteristic.uuid.toString(), value, fromRead = true)
+                val uuidStr = characteristic.uuid.toString()
+                val copy = value.copyOf()
+                mainHandler.post { handleIncomingOnMain(gatt, uuidStr, copy, fromRead = true) }
             }
 
             @Deprecated("Deprecated in API 33")
@@ -334,22 +371,9 @@ class BleLockManager(private val context: Context) {
                 status: Int
             ) {
                 if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                    handleIncoming(gatt, characteristic.uuid.toString(), characteristic.value ?: ByteArray(0), fromRead = true)
-                }
-            }
-
-            private fun handleIncoming(gatt: BluetoothGatt, uuidStr: String, bytes: ByteArray, fromRead: Boolean) {
-                val text = String(bytes, StandardCharsets.UTF_8).trim()
-                if (uuidStr.equals(BleConstants.CHAR_TELE_UUID.toString(), ignoreCase = true)) {
-                    TelemetryPayload.parse(text)?.let { latestTelemetry = it }
-                    if (fromRead && latestStatus.isNotEmpty()) {
-                        completeWithStatus(gatt)
-                    }
-                } else if (uuidStr.equals(BleConstants.CHAR_STAT_UUID.toString(), ignoreCase = true)) {
-                    if (text.isNotEmpty() && text != "READY") {
-                        latestStatus = text
-                        mainHandler.postDelayed({ completeWithStatus(gatt) }, 280L)
-                    }
+                    val uuidStr = characteristic.uuid.toString()
+                    val copy = characteristic.value?.copyOf() ?: ByteArray(0)
+                    mainHandler.post { handleIncomingOnMain(gatt, uuidStr, copy, fromRead = true) }
                 }
             }
         }
